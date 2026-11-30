@@ -8,6 +8,8 @@
 #include <mutex>
 #include <linux/can.h>
 #include <iostream>
+#include <filesystem>
+#include <cstdlib>
 
 // CommandType은 기존 코드에서 정의됨 (중복 정의 제거)
 
@@ -41,8 +43,23 @@ public:
         auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
             now.time_since_epoch()) % 1000;
         
+        // 로그 저장 디렉토리: ~/logs/can (없으면 생성). 실패 시 현재 폴더로 폴백
+        std::string log_dir;
+        if (const char* home = std::getenv("HOME")) {
+            log_dir = std::string(home) + "/logs/can";
+        } else {
+            log_dir = "logs/can";
+        }
+        std::error_code ec;
+        std::filesystem::create_directories(log_dir, ec);
+        if (ec) {
+            std::cerr << "Failed to create log dir: " << log_dir
+                      << " (" << ec.message() << "), using current dir" << std::endl;
+            log_dir = ".";
+        }
+
         std::stringstream ss;
-        ss << "can_debug_log_" 
+        ss << log_dir << "/can_debug_log_"
            << std::put_time(std::localtime(&time_t), "%Y%m%d_%H%M%S")
            << "_" << std::setfill('0') << std::setw(3) << ms.count() << ".csv";
         log_filename = ss.str();
